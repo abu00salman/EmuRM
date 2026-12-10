@@ -6,7 +6,7 @@ import { useLocale } from "@/lib/i18n";
 import type { ConsoleId } from "@/lib/consoles/types";
 
 const API = (process.env.NEXT_PUBLIC_LIBRARY_API ?? "").replace(/\/$/, "");
-type Entry = {id:string; title:string; console_id: "nes"|"md"|"sms"|"gg"; filename:string; byte_size:number; sha1:string};
+type Entry = {id:string; title:string; console_id: "nes"|"md"|"sms"|"gg"|"snes"|"gb"|"gbc"|"gba"; filename:string; byte_size:number; sha1:string};
 export function CloudLibrary() {
   const ar = useLocale()==="ar";
   const router = useRouter();
@@ -63,7 +63,7 @@ export function CloudLibrary() {
     <h2 className="font-display text-3xl font-extrabold">{ar?"مكتبة EmuRM العامة":"EmuRM public library"}</h2>
     <div className="mt-4 flex flex-wrap gap-3">
       <input aria-label={ar?"بحث":"Search"} className="glass rounded-xl p-3" value={query} onChange={e=>setQuery(e.target.value)} disabled={busy&&games.length>0} placeholder={ar?"ابحث عن لعبة":"Search games"}/>
-      <select aria-label={ar?"الجهاز":"Console"} className="glass rounded-xl p-3" value={system} onChange={e=>setSystem(e.target.value)} disabled={busy&&games.length>0}><option value="">{ar?"جميع الأجهزة":"All consoles"}</option><option value="nes">NES</option><option value="md">Mega Drive</option><option value="sms">Master System</option><option value="gg">Game Gear</option></select>
+      <select aria-label={ar?"الجهاز":"Console"} className="glass rounded-xl p-3" value={system} onChange={e=>setSystem(e.target.value)} disabled={busy&&games.length>0}><option value="">{ar?"جميع الأجهزة":"All consoles"}</option><option value="nes">NES</option><option value="md">Mega Drive</option><option value="sms">Master System</option><option value="gg">Game Gear</option><option value="snes">SNES</option><option value="gb">Game Boy</option><option value="gbc">Game Boy Color</option><option value="gba">Game Boy Advance</option></select>
     </div>
     {error&&<p role="alert" className="mt-3 text-sm">{error}</p>}
     {busy&&<p role="status" className="mt-3">{ar?"جاري التحميل…":"Loading…"}</p>}
