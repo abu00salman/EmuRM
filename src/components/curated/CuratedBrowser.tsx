@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CloudLibrary } from "./CloudLibrary";
 import { instantGames, userFileGames } from "@/lib/curated/games";
 import { useLocale, useT } from "@/lib/i18n";
 import { useUI } from "@/stores/ui";
@@ -21,6 +22,7 @@ export function CuratedBrowser() {
         <button data-nav className="rm-button rm-button-secondary" onClick={() => openImport("device")}>{t("curated.byo")}</button>
         <p className="text-sm text-muted">{t("curated.byoHint")}</p>
       </div>
+      <CloudLibrary />
       <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {games.map((game) => (
           <li key={game.id} className="glass flex flex-col rounded-3xl p-4">
