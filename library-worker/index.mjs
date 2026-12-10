@@ -66,9 +66,14 @@ export default {
       return finish(json({games:result.results.slice(0,100),nextOffset:result.results.length>100?offset+100:null}));
     }
     if(path==="/api/admin/import" && method==="POST"){
-      const length=Number(request.headers.get("Content-Length"));
-      if(!Number.isFinite(length)||length<=0||length>MAX+65536)return finish(json({error:"Invalid upload length"},413));
-      const form=await request.formData();
+      const rawLength=request.headers.get("Content-Length");
+      if(rawLength!==null && (!Number.isFinite(Number(rawLength))||Number(rawLength)<=0||Number(rawLength)>MAX+65536))return finish(json({error:"Invalid upload length"},413));
+      if(!request.body)return finish(json({error:"Missing body"},400));
+      const reader=request.body.getReader();
+      const chunks=[];let total=0;
+      try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>MAX+65536){await reader.cancel();return finish(json({error:"Upload too large"},413));}chunks.push(value);}}
+      finally{reader.releaseLock();}
+      const form=await new Response(new Blob(chunks),{headers:{"Content-Type":request.headers.get("Content-Type")||""}}).formData();
       let title,consoleId,source,license,evidence;
       try{title=textField(form,"title",240);consoleId=textField(form,"console",8);source=textField(form,"source",1024);license=textField(form,"license",160);evidence=textField(form,"rightsEvidence",2048);}catch(e){return finish(json({error:e.message},400));}
       const file=form.get("file");
