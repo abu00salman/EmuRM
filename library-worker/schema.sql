@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS library_games (
   sha1 TEXT NOT NULL CHECK(length(sha1)=40),
   crc32 TEXT NOT NULL CHECK(length(crc32)=8),
   title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 240),
-  console_id TEXT NOT NULL CHECK(console_id IN ('nes','md','sms','gg')),
+  console_id TEXT NOT NULL CHECK(console_id IN ('nes','md','sms','gg','snes','gb','gbc','gba')),
   filename TEXT NOT NULL,
   byte_size INTEGER NOT NULL CHECK(byte_size > 0 AND byte_size <= 16777216),
   object_key TEXT NOT NULL UNIQUE,
