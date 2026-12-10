@@ -68,7 +68,7 @@ export function LibraryAdmin(){
      catch(e){setResults(old=>[...old,{name:file.name,message:String(e),ok:false}]);}
    }
    for(let i=0;i<queue.length;i++){
-     const file=queue[i];setProgress((i+1)+" / "+queue.length);
+     const file=queue[i];if(!file)continue;setProgress((i+1)+" / "+queue.length);
      try{
        const form=new FormData();
        form.set("file",file);form.set("title",file.name.replace(/\.[^.]+$/,"").slice(0,240));
