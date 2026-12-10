@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { expandLibraryZip } from "@/lib/library/admin-zip";
 import { useLocale } from "@/lib/i18n";
 const FOLDERS = [
  {id:"nes",folder:"nes",name:"Nintendo NES",active:true,ext:".nes"},
@@ -59,8 +60,15 @@ export function LibraryAdmin(){
  }
  async function upload(){
    setResults([]);
-   for(let i=0;i<files.length;i++){
-     const file=files[i];setProgress((i+1)+" / "+files.length);
+   const queue: File[]=[];
+   for(const file of files){
+     if(!file.name.toLowerCase().endsWith(".zip")){queue.push(file);continue;}
+     setProgress(tr("Extracting ","فك ضغط ")+file.name);
+     try{queue.push(...await expandLibraryZip(file,folder!.ext.split(",")));}
+     catch(e){setResults(old=>[...old,{name:file.name,message:String(e),ok:false}]);}
+   }
+   for(let i=0;i<queue.length;i++){
+     const file=queue[i];setProgress((i+1)+" / "+queue.length);
      try{
        const form=new FormData();
        form.set("file",file);form.set("title",file.name.replace(/\.[^.]+$/,"").slice(0,240));
@@ -96,7 +104,7 @@ export function LibraryAdmin(){
  <button className="rm-button rm-button-secondary" disabled={busy||!token} onClick={()=>void run(()=>load())}>{tr("Refresh folder","تحديث المجلد")}</button>
  <fieldset disabled={busy} className="glass space-y-4 rounded-3xl p-5">
  <legend>{tr("Bulk import","استيراد جماعي")}</legend>
- <label className="block">{tr("Select ROM files (same console and rights)","اختر ملفات الألعاب للجهاز والحقوق نفسها")}<input key={system+"-files"} type="file" multiple accept={folder.ext} onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
+ <label className="block">{tr("Select ROM or ZIP files (same console and rights)","اختر ملفات ROM أو ZIP للجهاز والحقوق نفسها")}<input key={system+"-files"} type="file" multiple accept={folder.ext+",.zip"} onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
  <label className="block">{tr("Or choose a folder","أو اختر مجلدًا")}<input key={system+"-folder"} type="file" multiple ref={el=>{el?.setAttribute("webkitdirectory","");}} onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>
  <p>{files.length} {tr("files selected","ملف محدد")}</p>
  <label className="block">{tr("Source","المصدر")}<input className={field} maxLength={1024} value={source} onChange={e=>setSource(e.target.value)}/></label>
