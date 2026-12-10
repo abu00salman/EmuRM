@@ -1,6 +1,6 @@
 // Standalone Cloudflare Worker. No changes to the existing emulator or static deployment.
 const MAX = 16 * 1024 * 1024;
-const formats = {nes: ["nes"], md: ["md","gen","bin"], sms: ["sms"], gg: ["gg"]};
+const formats = {nes: ["nes"], md: ["md","gen","bin"], sms: ["sms"], gg: ["gg"], snes: ["sfc","smc"], gb: ["gb"], gbc: ["gbc"], gba: ["gba"]};
 const json = (data, status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 function crc32(bytes) {
@@ -18,6 +18,9 @@ function validRom(consoleId, filename, bytes) {
   if(!Object.hasOwn(formats,consoleId)||!formats[consoleId].includes(ext)) return false;
   if(consoleId==="nes") return bytes.length>=16 && bytes[0]===78 && bytes[1]===69 && bytes[2]===83 && bytes[3]===26;
   if(consoleId==="md") return bytes.length>=512 && String.fromCharCode(...bytes.slice(256,260))==="SEGA";
+  if(consoleId==="gb"||consoleId==="gbc")return bytes.length>=32768&&bytes[260]===0xce&&bytes[261]===0xed&&(consoleId!=="gbc"||[0x80,0xc0].includes(bytes[323]));
+  if(consoleId==="gba")return bytes.length>=192&&bytes[178]===0x96&&bytes[4]===0x24&&bytes[5]===0xff;
+  if(consoleId==="snes")return bytes.length>=32768&&[0,512].includes(bytes.length%32768);
   return bytes.length>=1024 && [8192,16384,32768,65536,131072,262144,524288,1048576].includes(bytes.length);
 }
 async function authorized(request,env){
@@ -62,7 +65,9 @@ export default {
     if(!(await authorized(request,env)))return finish(json({error:"Unauthorized"},401));
     if(path==="/api/admin/games" && method==="GET"){
       const offset=Math.min(100000,Math.max(0,Number.parseInt(url.searchParams.get("offset")||"0",10)||0));
-      const result=await env.DB.prepare("SELECT id,title,console_id,filename,visibility,license,rights_evidence,source FROM library_games ORDER BY created_at DESC,id LIMIT 101 OFFSET ?").bind(offset).all();
+      const consoleId=url.searchParams.get("console")||"";
+      if(consoleId&&!Object.hasOwn(formats,consoleId))return finish(json({error:"Invalid console"},400));
+      const result=await env.DB.prepare("SELECT id,title,console_id,filename,visibility,license,rights_evidence,source FROM library_games WHERE (?='' OR console_id=?) ORDER BY created_at DESC,id LIMIT 101 OFFSET ?").bind(consoleId,consoleId,offset).all();
       return finish(json({games:result.results.slice(0,100),nextOffset:result.results.length>100?offset+100:null}));
     }
     if(path==="/api/admin/import" && method==="POST"){
@@ -82,7 +87,8 @@ export default {
       if(!validRom(consoleId,file.name,bytes))return finish(json({error:"Unsupported ROM format or header"},400));
       const id=hex(await crypto.subtle.digest("SHA-256",bytes));
       const sha1=hex(await crypto.subtle.digest("SHA-1",bytes)),crc=crc32(bytes);
-      const key="roms/"+id;
+      const folder={md:"genesis",sms:"mastersystem",gg:"gamegear"}[consoleId]||consoleId;
+      const key="EmuRM/"+folder+"/"+id;
       await env.ROMS.put(key,bytes,{httpMetadata:{contentType:"application/octet-stream"}});
       const result=await env.DB.prepare("INSERT OR IGNORE INTO library_games(id,sha1,crc32,title,console_id,filename,byte_size,object_key,source,license,rights_evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(id,sha1,crc,title,consoleId,file.name,file.size,key,source,license,evidence).run();
       if(result.meta.changes)await env.DB.prepare("INSERT INTO library_audit(game_id,action) VALUES(?,?)").bind(id,"import").run();
