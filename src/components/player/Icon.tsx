@@ -8,6 +8,10 @@ const paths = {
 
   back: "M15 5l-7 7 7 7",
   ff: "M4 6v12l8-6zM12 6v12l8-6z",
+  rewind: "M20 6v12l-8-6zM12 6v12l-8-6z",
+  slow: "M12 4a8 8 0 108 8M12 8v4l3 2M16 4.5l.01.01M19 8l.01.01",
+  cheat: "M8 11a4 4 0 113.5 4L8 18.5V21H4v-4l4.2-4.2M15 8h.01",
+  undo: "M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2",
   save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
   load: "M12 4v11M7 10l5 5 5-5M5 20h14",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8z",
@@ -23,7 +27,7 @@ const paths = {
 } as const;
 
 export function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof paths; className?: string }) {
-  const filled = name === "ff" || name === "play";
+  const filled = name === "ff" || name === "rewind" || name === "play";
   return (
     <svg viewBox="0 0 24 24" className={className} fill={filled ? "currentColor" : "none"} stroke={filled ? "none" : "currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={paths[name]} />

@@ -19,3 +19,4 @@ public/cores/*
 !public/cores/stella2014_libretro.wasm
 AGENTS.md
 CLAUDE.md
+test-player-failure.png

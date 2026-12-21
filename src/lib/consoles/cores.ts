@@ -26,6 +26,10 @@ export const CORES = {
   },
   gearboy: { id: "gearboy", engine: "libretro", license: "GPL-3.0", upstream: "https://github.com/drhelius/Gearboy", hosting: "cdn", notes: "Alternate Game Boy / Color core" },
   opera: { id: "opera", engine: "libretro", license: "See upstream licence (research use; confirm terms before commercial use)", upstream: "https://github.com/libretro/opera-libretro", hosting: "cdn", notes: "3DO — BIOS required" },
+  vecx: { id: "vecx", engine: "libretro", license: "GPL-3.0", upstream: "https://github.com/libretro/libretro-vecx", hosting: "cdn" },
+  mednafen_vb: { id: "mednafen_vb", engine: "libretro", license: "GPL-2.0", upstream: "https://github.com/libretro/beetle-vb-libretro", hosting: "cdn" },
+  mednafen_ngp: { id: "mednafen_ngp", engine: "libretro", license: "GPL-2.0", upstream: "https://github.com/libretro/beetle-ngp-libretro", hosting: "cdn" },
+  mednafen_wswan: { id: "mednafen_wswan", engine: "libretro", license: "GPL-2.0", upstream: "https://github.com/libretro/beetle-wswan-libretro", hosting: "cdn" },
   stella: { id: "stella", engine: "libretro", license: "GPL-2.0", upstream: "https://github.com/stella-emu/stella", hosting: "self", notes: "No public web build — compile with Emscripten, or use stella2014" },
   stella2014: {
     id: "stella2014", engine: "libretro", license: "GPL-2.0",

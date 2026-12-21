@@ -9,6 +9,7 @@ import { formatBytes } from "@/lib/format";
 import { useUI } from "@/stores/ui";
 import { useT } from "@/lib/i18n";
 import { RemapEditor } from "./RemapEditor";
+import { BackupPanel } from "./BackupPanel";
 
 const CORE_BASE = process.env.NEXT_PUBLIC_CORE_BASE ?? "";
 
@@ -32,6 +33,10 @@ export function SettingsView() {
 
       <Section id="storage" title={t("settings.storage.title")} lead={t("settings.storage.lead")}>
         <StorageInfo />
+      </Section>
+
+      <Section id="backup" title={t("backup.title")} lead={t("backup.lead")}>
+        <BackupPanel />
       </Section>
 
       <Section id="emulators" title={t("settings.emulators.title")} lead={t("settings.emulators.lead")}>

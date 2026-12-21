@@ -8,14 +8,17 @@ import { formatRelative } from "@/lib/format";
 import { useObjectUrl } from "@/lib/object-url";
 import type { PlayerSettings, ScreenFilter, TouchTheme } from "@/stores/player-settings";
 import { useT, useLocale } from "@/lib/i18n";
+import type { Cheat } from "@/lib/engine/cheats";
+import type { PadButton } from "@/lib/consoles/types";
 import { RemapEditor } from "../RemapEditor";
+import { CheatsPanel } from "./CheatsPanel";
 import { Icon } from "./Icon";
 import { HD_SHADERS, type ShaderChoice, type ShaderId } from "@/lib/engine/shaders";
 
 const isHd = (v: ShaderChoice | undefined) => !!v && (HD_SHADERS as readonly string[]).includes(v as ShaderId);
 import { TOUCH_THEMES } from "../TouchPad";
 
-export type Panel = "main" | "states" | "display" | "controls";
+export type Panel = "main" | "states" | "display" | "controls" | "cheats";
 
 interface Props {
   open: boolean;
@@ -36,6 +39,9 @@ interface Props {
   onLoad: (slot: SlotId) => Promise<void>;
   onScreenshot: () => void;
   onFullscreen: () => void;
+  slow: boolean;
+  onSlow: () => void;
+  onCheats: (cheats: Cheat[]) => boolean;
   onExit: () => void;
   onSettings: (patch: Partial<PlayerSettings>, relaunch?: boolean) => Promise<void>;
   onBindingsChanged: () => void;
@@ -74,7 +80,7 @@ export function PauseMenu(props: Props) {
               <div className="min-w-0 flex-1">
                 <p className="text-xs" style={{ color: c?.accent }}>{c?.name}</p>
                 <h2 dir="auto" className="mt-1 font-display text-3xl font-bold leading-none">
-                  {panel === "main" ? game?.title : t(panel === "states" ? "pauseMenu.panel.states" : panel === "display" ? "pauseMenu.panel.display" : "pauseMenu.panel.controls")}
+                  {panel === "main" ? game?.title : t(panel === "states" ? "pauseMenu.panel.states" : panel === "display" ? "pauseMenu.panel.display" : panel === "cheats" ? "pauseMenu.panel.cheats" : "pauseMenu.panel.controls")}
                 </h2>
               </div>
               <button onClick={props.onResume} aria-label={t("pauseMenu.close")} className="rounded-full p-1.5 text-muted hover:bg-white/10 hover:text-white">
@@ -86,10 +92,18 @@ export function PauseMenu(props: Props) {
               {panel === "main" && <Main {...props} />}
               {panel === "states" && <States {...props} />}
               {panel === "display" && <Display {...props} />}
+              {panel === "cheats" && game && c && <CheatsPanel game={game} console={c} onApply={props.onCheats} />}
               {panel === "controls" && (
                 <>
                   <RemapEditor console={c} onChange={props.onBindingsChanged} />
                   <p className="mt-4 text-xs text-faint">{t("pauseMenu.controlsFooter")}</p>
+                  {c && <TurboPicker console={c} value={props.settings.turbo} onChange={(turbo) => void props.onSettings({ turbo }, true)} />}
+                  {c?.form !== "computer" && (
+                    <section className="mt-6 border-t border-line pt-5">
+                      <h3 className="text-sm text-muted">{t("players.title")}</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-faint">{t("players.hint")}</p>
+                    </section>
+                  )}
                 </>
               )}
             </div>
@@ -136,8 +150,10 @@ function Main(p: Props) {
     <div className="rm-pause-list flex flex-col gap-1">
       <Item icon="play" primary autoFocus onClick={p.onResume}>{t("pauseMenu.resume")}</Item>
       <Item icon="save" onClick={() => p.setPanel("states")}>{t("pauseMenu.saveLoad")}</Item>
+      {p.console?.cheatFormats && <Item icon="cheat" onClick={() => p.setPanel("cheats")}>{t("pauseMenu.cheats")}</Item>}
       <Item icon="settings" onClick={() => p.setPanel("display")}>{t("pauseMenu.displaySound")}</Item>
       <Item icon="gamepad" onClick={() => p.setPanel("controls")}>{t("pauseMenu.controls")}</Item>
+      <Item icon="slow" onClick={p.onSlow}>{t(p.slow ? "pauseMenu.normalSpeed" : "pauseMenu.slowMotion")}</Item>
       <Item icon="camera" onClick={p.onScreenshot}>{t("pauseMenu.takeScreenshot")}</Item>
       <Item icon="expand" onClick={p.onFullscreen}>{t("pauseMenu.fullScreen")}</Item>
       <Item icon="restart" onClick={p.onRestart} disabled={!!p.busy}>
@@ -152,7 +168,7 @@ function Main(p: Props) {
 
 function States(p: Props) {
   const t = useT();
-  const slots: SlotId[] = ["auto", "1", "2", "3", "4"];
+  const slots: SlotId[] = ["auto", "1", "2", "3", "4", "5", "6", "7", "8"];
   const by = new Map(p.states.map((s) => [s.slot, s]));
   // Any in-flight save/load/restart disables every slot's buttons (you still shouldn't
   // be able to start a second one), but only the slot it's actually for shows the
@@ -195,7 +211,7 @@ function Slot({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt="" className="h-full w-full object-contain [image-rendering:pixelated]" />
         ) : (
-          <span className="text-xs text-faint">{t("pauseMenu.empty")}</span>
+          <span className="text-xs text-faint">{rec ? "—" : t("pauseMenu.empty")}</span>
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -287,7 +303,34 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
   );
 }
 
-function Display({ settings: s, onSettings }: Props) {
+/** Which of this system's own buttons auto-repeat while held. */
+function TurboPicker({ console: c, value, onChange }: { console: ConsoleDef; value: PadButton[]; onChange: (v: PadButton[]) => void }) {
+  const t = useT();
+  return (
+    <section className="mt-6 border-t border-line pt-5">
+      <h3 className="text-sm text-muted">{t("turbo.title")}</h3>
+      <div className="mt-2 flex flex-wrap gap-2" dir="ltr">
+        {[...c.faceButtons, ...c.shoulderButtons].map((b) => {
+          const on = value.includes(b.pad);
+          return (
+            <button
+              key={b.pad}
+              data-nav
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((x) => x !== b.pad) : [...value, b.pad])}
+              className={`min-w-12 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${on ? "border-transparent bg-white text-black" : "border-white/15 text-muted hover:text-white"}`}
+            >
+              {b.label}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-faint">{t("turbo.hint")}</p>
+    </section>
+  );
+}
+
+function Display({ settings: s, onSettings, console: c }: Props) {
   const t = useT();
   const aspects: { v: AspectMode; label: string }[] = [
     { v: "native", label: t("display.original") }, { v: "integer", label: t("display.pixelPerfect") }, { v: "4:3", label: t("display.fourThree") }, { v: "16:9", label: t("display.sixteenNine") }, { v: "stretch", label: t("display.fill") }, { v: "extended", label: t("display.extended") },
@@ -337,7 +380,21 @@ function Display({ settings: s, onSettings }: Props) {
           className="mt-2 w-full accent-[color:var(--accent)]"
         />
       </section>
+      <section>
+        <h3 className="mb-2 text-sm text-muted">{t("display.speed")}</h3>
+        <Segmented
+          label={t("display.speed")}
+          value={String(s.speed)}
+          options={[{ v: "2", label: "2×" }, { v: "4", label: "4×" }, { v: "8", label: "8×" }, { v: "0", label: t("display.speedMax") }]}
+          onChange={(v) => void onSettings({ speed: Number(v) as PlayerSettings["speed"] }, true)}
+        />
+      </section>
       <section className="divide-y divide-line">
+        {c?.noRewind ? (
+          <p className="py-2 text-sm text-faint">{t("display.rewind")}: {t("display.rewindUnavailable")}</p>
+        ) : (
+          <Toggle label={t("display.rewind")} hint={t("display.rewindHint")} checked={s.rewind} onChange={(v) => void onSettings({ rewind: v }, true)} />
+        )}
         <Toggle label={t("display.smoothPixels")} hint={t("display.smoothHint")} checked={s.smoothing} onChange={(v) => void onSettings({ smoothing: v }, true)} />
         <Toggle label={t("display.showFrameRate")} checked={s.showFps} onChange={(v) => void onSettings({ showFps: v })} />
         <Toggle label={t("display.saveAutomatically")} hint={t("display.autosaveHint")} checked={s.autosave} onChange={(v) => void onSettings({ autosave: v })} />

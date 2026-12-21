@@ -30,6 +30,10 @@ export function detectConsole(fileName: string, bytes: Uint8Array): ConsoleId[] 
   // Game Boy Advance: fixed value 0x96 at 0xB2 plus the logo start at 0x04
   if (bytes.length > 0xc0 && bytes[0xb2] === 0x96 && bytes[0x04] === 0x24 && bytes[0x05] === 0xff) return ["gba"];
 
+  // Neo Geo Pocket and Vectrex cartridges open with a maker string
+  if (ascii(0, 16) === "COPYRIGHT BY SNK" || ascii(0, 16) === " LICENSED BY SNK") return ["ngp"];
+  if (ascii(0, 5) === "g GCE") return ["vec"];
+
   // Mega Drive: "SEGA" at 0x100
   if (ascii(0x100, 4) === "SEGA" || ascii(0x101, 4) === "SEGA") return ["md"];
 

@@ -29,6 +29,9 @@ vm.runInNewContext(source, {
     if (name === './types') return { CoreUnavailableError: Error };
     if (name === './msx-system') return {};
     if (name === './sharp-shader') return { sharpShaderFiles: () => [] };
+    if (name === './cheats') return { applyCheats: () => true };
+    if (name === './multiplayer') return { multiplayerConfig: () => ({}) };
+    if (name === './turbo') return {};
     if (name === './shaders') return { externalShaderFiles: async () => [], isShaderId: () => false };
     throw new Error(`Unexpected import ${name}`);
   },

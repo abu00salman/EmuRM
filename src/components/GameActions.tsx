@@ -11,6 +11,7 @@ import { useUI } from "@/stores/ui";
 import { useT, useLocale } from "@/lib/i18n";
 import { Modal } from "./Modal";
 import { GameCover } from "./GameCover";
+import { GameSaves } from "./GameSaves";
 
 export function GameActions({ game: initial, onClose }: { game: GameRecord | null; onClose: () => void }) {
   const live = useGame(initial?.id ?? null);
@@ -131,6 +132,8 @@ export function GameActions({ game: initial, onClose }: { game: GameRecord | nul
           />
         </form>
       </div>
+
+      {c && <GameSaves key={game.id} game={game} console={c} />}
 
       <div className="mt-6 border-t border-line pt-4">
         {confirm ? (
