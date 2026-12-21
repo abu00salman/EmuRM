@@ -24,6 +24,10 @@ const THUMBS_REPO: Partial<Record<ConsoleId, string>> = {
   psx: "Sony_-_PlayStation",
   pce: "NEC_-_PC_Engine_-_TurboGrafx_16",
   a2600: "Atari_-_2600",
+  vec: "GCE_-_Vectrex",
+  vb: "Nintendo_-_Virtual_Boy",
+  ngp: "SNK_-_Neo_Geo_Pocket",
+  ws: "Bandai_-_WonderSwan",
 };
 
 // libretro-thumbnails files every entry with its dump region in the name (e.g.

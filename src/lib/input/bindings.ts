@@ -30,6 +30,11 @@ export function codeToRetroArch(code: string): string | null {
   return CODE_TO_RA[code] ?? null;
 }
 
+/** The reverse lookup: every KeyboardEvent.code that produces this RetroArch key. */
+export function retroArchToCodes(ra: string | undefined): string[] {
+  return ra && ra !== "nul" ? Object.keys(CODE_TO_RA).filter((code) => CODE_TO_RA[code] === ra) : [];
+}
+
 export function keyLabel(t: TFn, ra: string | undefined): string {
   if (!ra || ra === "nul") return t("remap.none");
   if (RA_TO_SYMBOL[ra]) return RA_TO_SYMBOL[ra];
@@ -39,7 +44,7 @@ export function keyLabel(t: TFn, ra: string | undefined): string {
 }
 
 /** Keys the player UI keeps for itself; they are never bound to the game. */
-export const RESERVED_CODES = new Set(["Escape", "F1", "F2", "F4", "F6", "F9", "F11"]);
+export const RESERVED_CODES = new Set(["Escape", "F1", "F2", "F4", "F6", "F7", "F9", "F11"]);
 
 const GAMEPAD_LABEL_KEYS: Record<number, Parameters<TFn>[0]> = {
   0: "gp.bottomFace", 1: "gp.rightFace", 2: "gp.leftFace", 3: "gp.topFace",

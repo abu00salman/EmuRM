@@ -13,6 +13,7 @@
     "test:sram": "node scripts/test-sram.cjs",
     "test:rebuilt": "node scripts/test-rebuilt-index.cjs",
     "build:rebuilt-index": "node scripts/build-rebuilt-index.mjs",
+    "test:player": "node scripts/test-player.cjs",
     "test:msx": "node scripts/test-msx-system.cjs",
     "test:msx:browser": "node scripts/smoke-msx.cjs",
     "import:games": "node scripts/import-games.mjs --fetch",

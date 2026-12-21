@@ -27,11 +27,12 @@ export async function setCover(id: string, cover: Blob | undefined) {
 
 export async function deleteGame(id: string) {
   const d = db();
-  await d.transaction("rw", [d.games, d.roms, d.states, d.srams], async () => {
+  await d.transaction("rw", [d.games, d.roms, d.states, d.srams, d.settings], async () => {
     await d.games.delete(id);
     await d.roms.delete(id);
     await d.states.where("gameId").equals(id).delete();
     await d.srams.delete(id);
+    await d.settings.delete(cheatsKey(id));
   });
 }
 
@@ -42,10 +43,19 @@ export async function markPlayed(id: string, addSeconds: number) {
   });
 }
 
+/** `undefined` goes back to the system's default core. */
+export async function setCore(id: string, coreId: string | undefined) {
+  await db().games.update(id, { coreId });
+}
+
+/* ---------- Cheats ---------- */
+
+export const cheatsKey = (gameId: string) => `cheats:${gameId}`;
+
 /* ---------- Save states ---------- */
 
-export async function putState(gameId: string, slot: SlotId, state: Blob, thumbnail?: Blob) {
-  const rec: StateRecord = { key: `${gameId}:${slot}`, gameId, slot, createdAt: Date.now(), state, thumbnail };
+export async function putState(gameId: string, slot: SlotId, state: Blob, thumbnail?: Blob, coreId?: string) {
+  const rec: StateRecord = { key: `${gameId}:${slot}`, gameId, slot, createdAt: Date.now(), state, thumbnail, coreId };
   await db().states.put(rec);
   return rec;
 }

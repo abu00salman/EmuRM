@@ -1,4 +1,5 @@
 import type { ShaderChoice } from "@/lib/engine/shaders";
+import type { PadButton } from "@/lib/consoles/types";
 import type { AspectMode } from "@/lib/engine/types";
 
 export type ScreenFilter = "off" | "scanlines" | "crt" | "lcd";
@@ -19,6 +20,12 @@ export interface PlayerSettings {
   autosave: boolean;
   /** Seconds between automatic saves while playing */
   autosaveEvery: number;
+  /** Keep a short history so a held button plays the game backwards */
+  rewind: boolean;
+  /** Fast-forward multiplier; 0 = unlimited */
+  speed: 2 | 4 | 8 | 0;
+  /** Buttons that auto-repeat while held (player 1) */
+  turbo: PadButton[];
   touchControls: "auto" | "always" | "never";
   touchStyle: TouchStyle;
   touchTheme: TouchTheme;
@@ -36,6 +43,9 @@ export const DEFAULT_PLAYER: PlayerSettings = {
   shader: "off",
   autosave: true,
   autosaveEvery: 60,
+  rewind: true,
+  speed: 4,
+  turbo: [],
   touchControls: "auto",
   touchStyle: "floating",
   touchTheme: "default",

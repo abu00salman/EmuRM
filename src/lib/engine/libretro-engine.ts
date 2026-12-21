@@ -1,6 +1,9 @@
 import { sharpShaderFiles } from "./sharp-shader";
 import { externalShaderFiles, isShaderId } from "./shaders";
 import { Nostalgist } from "nostalgist";
+import { applyCheats } from "./cheats";
+import { multiplayerConfig } from "./multiplayer";
+import { TurboDriver } from "./turbo";
 import type { PadButton } from "@/lib/consoles/types";
 import { installMsxSystem, MSX_SYSTEM_DIRECTORY, prepareMsxSystem } from "./msx-system";
 import {
@@ -20,12 +23,16 @@ const BUNDLED_CORE_BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/cores`;
 
 const PAD: PadButton[] = ["up", "down", "left", "right", "a", "b", "x", "y", "l", "r", "l2", "r2", "start", "select"];
 
-function inputConfig(input: InputBindings): Record<string, string | number> {
+/** RetroArch key name + DOM code of a key no keyboard shortcut or pad binding uses.
+ *  Rewind is a "hold" hotkey, so it needs a real key to be held, not a one-shot command. */
+const REWIND_KEY = { ra: "scroll_lock", code: "ScrollLock" };
+
+function inputConfig(input: InputBindings, turbo: ReadonlySet<PadButton>): Record<string, string | number> {
   const cfg: Record<string, string | number> = {};
   for (const b of PAD) {
     cfg[`input_player1_${b}`] = input.keyboard[b] ?? "nul";
     const pad = input.gamepad[b];
-    cfg[`input_player1_${b}_btn`] = pad === undefined ? "nul" : pad;
+    cfg[`input_player1_${b}_btn`] = pad === undefined || turbo.has(b) ? "nul" : pad; // turbo buttons are pulsed by TurboDriver
   }
   return cfg;
 }
@@ -66,22 +73,44 @@ function audioContexts(n: Nostalgist): ALContext[] {
 }
 
 class LibretroSession implements EmulatorSession {
-  readonly capabilities = { saveStates: true, fastForward: true, runtimeVolume: true, screenshot: true, sram: true, audioStream: true };
+  readonly capabilities = { saveStates: true, fastForward: true, runtimeVolume: true, screenshot: true, sram: true, audioStream: true, rewind: false, cheats: true };
   private paused = false;
   private ff = false;
+  private slow = false;
+  private rewinding = false;
+  private preview: Blob | undefined;
+  private pausing = 0;
+  private turbo: TurboDriver | null = null;
   private audioDest: MediaStreamAudioDestinationNode | null = null;
 
-  constructor(private readonly n: Nostalgist) {}
+  constructor(private readonly n: Nostalgist, private readonly spec: LaunchSpec) {
+    this.capabilities.rewind = !!spec.rewind;
+    if (spec.turbo?.length) {
+      this.turbo = new TurboDriver(spec.turbo, spec.input, (b, down) => this.rawPress(b, down, 1), () => !this.paused);
+    }
+  }
 
   pause() {
     if (this.paused) return;
-    this.n.pause();
+    this.setRewind(false);
+    this.turbo?.releaseAll();
     this.paused = true;
+    // The WebGL buffer is only readable in the frame that drew it. Let one last frame
+    // render so slots saved from the pause menu get a picture, then really stop.
+    const stop = () => {
+      this.pausing = 0;
+      if (this.paused) this.n.pause();
+    };
+    if (document.visibilityState === "hidden") stop();
+    else this.pausing = requestAnimationFrame(() => { void this.grab(); stop(); });
     for (const c of audioContexts(this.n)) void c.audioCtx?.suspend();
   }
   resume() {
     if (!this.paused) return;
-    this.n.resume();
+    if (this.pausing) {
+      cancelAnimationFrame(this.pausing); // never actually stopped
+      this.pausing = 0;
+    } else this.n.resume();
     this.paused = false;
     for (const c of audioContexts(this.n)) void c.audioCtx?.resume();
   }
@@ -92,8 +121,34 @@ class LibretroSession implements EmulatorSession {
     return this.paused;
   }
   async saveState() {
-    const { state, thumbnail } = await this.n.saveState();
-    return { state, thumbnail };
+    if (!this.paused && document.visibilityState === "visible") {
+      await Promise.race([
+        new Promise<void>((done) => requestAnimationFrame(() => void this.grab().then(done))),
+        new Promise<void>((done) => setTimeout(done, 400)),
+      ]);
+    }
+    const { state } = await this.n.saveState();
+    return { state, thumbnail: this.preview };
+  }
+  /** Copies the picture the core just drew into a small preview, without RetroArch's own
+   *  thumbnail writer (which some cores never complete). Must run inside the frame. */
+  private async grab() {
+    try {
+      const src = this.spec.canvas;
+      if (!src.width || !src.height) return;
+      const mode = this.spec.aspect;
+      const want = mode === "16:9" ? 16 / 9 : mode === "4:3" ? 4 / 3 : mode === "native" || mode === "integer" ? this.spec.console.aspect : src.width / src.height;
+      const w = Math.min(src.width, src.height * want);
+      const h = w / want;
+      const out = document.createElement("canvas");
+      out.width = 320;
+      out.height = Math.max(1, Math.round(320 / want));
+      out.getContext("2d")?.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, out.width, out.height);
+      const blob = await new Promise<Blob | null>((done) => out.toBlob(done, "image/png"));
+      if (blob) this.preview = blob;
+    } catch {
+      /* a missing preview must never fail a save */
+    }
   }
   async loadState(state: Blob) {
     await this.n.loadState(state);
@@ -129,11 +184,32 @@ class LibretroSession implements EmulatorSession {
   }
   setFastForward(on: boolean) {
     if (on === this.ff) return;
+    if (on) this.setSlowMotion(false);
     this.n.sendCommand("FAST_FORWARD");
     this.ff = on;
   }
   isFastForward() {
     return this.ff;
+  }
+  setSlowMotion(on: boolean) {
+    if (on === this.slow) return;
+    if (on) this.setFastForward(false);
+    this.n.sendCommand("SLOWMOTION");
+    this.slow = on;
+  }
+  isSlowMotion() {
+    return this.slow;
+  }
+  setRewind(on: boolean) {
+    if (on === this.rewinding || !this.capabilities.rewind || (on && this.paused)) return;
+    this.rewinding = on;
+    // Nostalgist types these as private; they are how its own pressDown/pressUp work.
+    const emulator = this.n.getEmulator() as unknown as { keyboardDown(code: string): void; keyboardUp(code: string): void };
+    if (on) emulator.keyboardDown(REWIND_KEY.code);
+    else emulator.keyboardUp(REWIND_KEY.code);
+  }
+  setCheats(codes: readonly string[]) {
+    return applyCheats(this.n.getEmscriptenModule(), codes);
   }
   setVolume(v: number) {
     const ctxs = audioContexts(this.n);
@@ -141,6 +217,10 @@ class LibretroSession implements EmulatorSession {
     return ctxs.some((c) => c.gain);
   }
   press(button: PadButton, down: boolean, player = 1) {
+    if (player === 1 && this.turbo?.handles(button)) this.turbo.hold(button, down, "touch");
+    else this.rawPress(button, down, player);
+  }
+  private rawPress(button: PadButton, down: boolean, player: number) {
     if (down) this.n.pressDown({ button, player });
     else this.n.pressUp({ button, player });
   }
@@ -174,6 +254,8 @@ class LibretroSession implements EmulatorSession {
     }
   }
   async destroy() {
+    cancelAnimationFrame(this.pausing);
+    this.turbo?.destroy();
     try {
       this.audioDest?.disconnect();
     } catch {
@@ -243,12 +325,14 @@ export const libretroEngine: EmulatorEngine = {
       retroarchCoreConfig: msxSystem ? { bluemsx_msxtype: msxSystem.machine } : {},
       retroarchConfig: {
         ...(msxSystem ? { system_directory: MSX_SYSTEM_DIRECTORY } : {}),
-        ...inputConfig(spec.input),
+        ...inputConfig(spec.input, new Set(spec.turbo)),
+        ...multiplayerConfig(spec.input, spec.console.form !== "computer"),
         ...aspectConfig(spec.aspect, spec.console.aspect, spec.stageAspect),
         video_smooth: spec.smoothing,
         video_shader_enable: !!shaderName,
         audio_volume: toDb(spec.volume),
-        fastforward_ratio: 4,
+        fastforward_ratio: spec.speed ?? 4,
+        slowmotion_ratio: 3,
         // Confirmed directly: at least stella2014 (Atari 2600) never writes the
         // thumbnail file RetroArch's "enable" option asks for, so saveState()'s
         // Promise.all([state file, thumbnail file]) sits waiting on the half that
@@ -260,11 +344,20 @@ export const libretroEngine: EmulatorEngine = {
         // file this app itself just wrote and reads back almost immediately.
         savestate_thumbnail_enable: false,
         savestate_auto_load: false,
+        // Nostalgist looks for saves in a folder per core. The bundled Atari 2600 and N64
+        // builds are older and default to one flat folder, so their save slots timed out and
+        // their in-game saves were never found. Newer cores already default to this.
+        sort_savestates_enable: true,
+        sort_savefiles_enable: true,
         notification_show_fast_forward: false,
         menu_enable_widgets: false,
         input_joypad_driver: "rwebpad",
         input_autodetect_enable: true,
-        rewind_enable: false,
+        rewind_enable: !!spec.rewind,
+        // Two frames per step halves the cost of keeping history and still looks smooth.
+        rewind_granularity: 2,
+        rewind_buffer_size: 32 * 1024 * 1024,
+        input_rewind: spec.rewind ? REWIND_KEY.ra : "nul",
         video_font_enable: false,
         // `respondToGlobalEvents: true` (below) makes RetroArch's own keyboard glue listen
         // on `document`, so without this it also reacts to its *own* default hotkeys for
@@ -299,7 +392,8 @@ export const libretroEngine: EmulatorEngine = {
       },
     });
 
-    const session = new LibretroSession(n);
+    const session = new LibretroSession(n, spec);
+    if (spec.cheats?.length) session.setCheats(spec.cheats);
     spec.onPhase?.("running");
     return session;
   },

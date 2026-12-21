@@ -16,11 +16,12 @@
 [ من تطويرنا ® abu00salman © | 2026 ]
 
 A local-first, installable console museum that plays classic games in the browser.
-Fourteen systems, from the Atari 2600 to the PlayStation and 3DO. Games you add never leave the device.
+Eighteen systems, from the Atari 2600 to the PlayStation and 3DO. Games you add never leave the device.
 
 - **Home — Console Universe.** A hall of display cases; the room's light takes the colour of the console you hover. First launch plays a short "Choose your console" intro.
 - **Library.** Covers (or generated per-console placeholders), last played, play time, favourites, search, recently played, collections, grid / list.
-- **Player.** Centred max-size stage, real fullscreen, keyboard + gamepad + touch, remapping, 4 save slots + autosave, fast forward, pause, restart, screenshot, aspect modes, CRT / scanline / LCD filters, volume, FPS counter. Leaving the game autosaves; Quick Resume on the home page picks up from that exact point.
+- **Player.** Centred max-size stage, real fullscreen, keyboard + gamepad + touch, remapping, up to 4 controllers (or two players on one keyboard), auto-fire, 8 save slots with previews + autosave, undo load, hold-to-rewind, fast forward (2×–max), slow motion, cheat codes, pause, restart, screenshot, aspect modes, CRT / scanline / LCD filters, volume, FPS counter. Leaving the game autosaves; Quick Resume on the home page picks up from that exact point.
+- **Backup.** Settings → Backup exports saves only, or the whole library, as one ZIP and restores it on any device. In-game saves (`.srm` / `.sav`) import and export per game.
 - **PWA.** Installable on iPhone / iPad / Android / macOS / Windows; works offline once a core has been played.
 - **Arabic and English**, with full right-to-left layout — switch with the language button in the header; the choice is remembered per device.
 
@@ -59,11 +60,13 @@ MSX (`bluemsx`), Nintendo 64 (`mupen64plus_next`) and Atari 2600 (`stella2014`) 
 |---|---|---|
 | Menu / pause | Esc | Home, or Select + Start |
 | Quick save / load | F2 / F4 | menu |
-| Fast forward (toggle) | F6 | menu |
+| Fast forward (toggle) | F6 or Tab | on-screen button |
+| Rewind (hold) | Backspace | Select + LT |
+| Slow motion (toggle) | F7 | menu |
 | Screenshot | F9 | menu |
 | Fullscreen | F11 | menu |
 
-Default pad: arrows, X = A, Z = B, S = X, A = Y, Q / W = L / R, E / R = L2 / R2, Enter = Start, Right Shift = Select. Everything remaps in Settings or the in-game menu, per console.
+Default pad: arrows, X = A, Z = B, S = X, A = Y, Q / W = L / R, E / R = L2 / R2, Enter = Start, Right Shift = Select. Everything remaps in Settings or the in-game menu, per console. Player 2 on the same keyboard: I J K L to move, H = A, G = B, Y = X, T = Y, U / O = L / R, P = Start, N = Select.
 
 ## Architecture
 
@@ -109,6 +112,10 @@ Honest limits: RetroArch's emscripten build renders with WebGL on the main threa
 | Nintendo 64 | Mupen64Plus-Next (bundled under public/cores/, WebGL2) | GPL-2.0 |
 | Game Boy Color | Gambatte, mGBA, Gearboy | GPL-2.0 / MPL-2.0 / GPL-3.0 |
 | Game Boy Advance | mGBA | MPL-2.0 |
+| Vectrex | vecx | GPL-3.0 |
+| Virtual Boy | Beetle VB | GPL-2.0 |
+| Neo Geo Pocket / Color | Beetle NeoPop | GPL-2.0 |
+| WonderSwan / Color | Beetle Cygne | GPL-2.0 |
 
 Several cores forbid commercial use. If EmuRM is ever monetised (ads, subscriptions), replace them (e.g. Gearsystem for Sega 8-bit) or confirm terms with the authors. Settings → About lists every core with its licence and source.
 
@@ -118,7 +125,6 @@ EmuRM ships no games and no BIOS files. The demo shelf links to freely distribut
 
 ## Next steps
 
-- Library backup: export / import a single archive of states, SRAM and metadata.
 - Optional, opt-in cloud sync of saves (never ROMs).
 - Netplay via WebRTC for 2-player systems.
 - Self-host all cores with integrity hashes; rebuild bundled cores in CI.

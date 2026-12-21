@@ -12,7 +12,10 @@ import { CoreUnavailableError, MissingBiosError } from "@/lib/engine/types";
 import { setCover, setSetting } from "@/lib/db/repo";
 import { makeThumbnail } from "@/lib/library/worker-client";
 import { DEFAULT_PLAYER, type PlayerSettings } from "@/stores/player-settings";
+import { downloadBlob } from "@/lib/download";
 import { useUI } from "@/stores/ui";
+import { activeCodes, type Cheat } from "@/lib/engine/cheats";
+import { codeToRetroArch } from "@/lib/input/bindings";
 import { useT } from "@/lib/i18n";
 import { TouchPad } from "../TouchPad";
 import { usePlayerSession } from "./usePlayerSession";
@@ -166,10 +169,15 @@ export function Player() {
     }
   }, [p, toast, t]);
 
+  const undoAction = useMemo(() => ({
+    label: t("player.undoLoad"),
+    run: () => void p.undoLoad().then((ok) => ok && toast({ message: t("player.loadUndone") })).catch(() => toast({ message: t("player.error.loadTimedOut"), tone: "error" })),
+  }), [p, toast, t]);
+
   const quickLoad = useCallback(async () => {
     try {
       const ok = await p.loadFrom("1");
-      toast({ message: t(ok ? "player.loadedSlot1" : "player.slot1Empty"), tone: ok ? "neutral" : "error" });
+      toast({ message: t(ok ? "player.loadedSlot1" : "player.slot1Empty"), tone: ok ? "neutral" : "error", action: ok && p.canUndoLoad() ? undoAction : undefined });
     } catch (e) {
       toast({ message: e instanceof Error ? e.message : t("player.error.loadTimedOut"), tone: "error" });
     }
@@ -179,11 +187,7 @@ export function Player() {
     const s = p.session.current;
     if (!s || !game) return;
     const blob = await s.screenshot();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${game.title.replace(/[^\p{L}\p{N} _-]/gu, "")} ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    downloadBlob(blob, `${game.title} ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.png`);
     toast({
       message: t("player.screenshotSaved"),
       action: { label: t("player.useAsCover"), run: async () => setCover(game.id, await makeThumbnail(blob, 480).catch(() => blob)) },
@@ -228,12 +232,24 @@ export function Player() {
   /* ---------- Hotkeys ---------- */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (p.phase !== "running" || e.repeat) return;
+      if (p.phase !== "running") return;
+      // Backspace and Tab are only shortcuts while no game button uses them, and never
+      // while typing (the cheat form) or moving through the menu.
+      if ((e.code === "Backspace" || e.code === "Tab") && !menu && !Object.values(bindings.keyboard).includes(codeToRetroArch(e.code) ?? "")) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        if (e.code === "Tab") p.toggleFf();
+        else p.rewind(true);
+        return;
+      }
+      if (e.repeat) return;
       const map: Record<string, () => void> = {
         Escape: () => (menu ? closeMenu() : openMenu()),
         F2: () => void quickSave(),
         F4: () => void quickLoad(),
         F6: () => p.toggleFf(),
+        F7: () => p.toggleSlow(),
         F9: () => void screenshot(),
         F11: () => void toggleFullscreen(),
       };
@@ -247,24 +263,37 @@ export function Player() {
       e.stopPropagation();
       fn();
     };
+    const onUp = (e: KeyboardEvent) => e.code === "Backspace" && p.rewind(false);
+    const onBlur = () => p.rewind(false); // a key released in another window never reports it
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [p, menu, openMenu, closeMenu, quickSave, quickLoad, screenshot, toggleFullscreen]);
+    window.addEventListener("keyup", onUp, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onUp, true);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [p, bindings, menu, openMenu, closeMenu, quickSave, quickLoad, screenshot, toggleFullscreen]);
 
   /* Controller: Home, or Select + Start together, opens the menu. B closes it. */
   useEffect(() => {
     let raf = 0;
     let was = false;
+    let wasRewind = false;
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const pads = navigator.getGamepads?.() ?? [];
       let now = false;
+      let back = false;
       for (const gp of pads) {
         if (!gp) continue;
         if (gp.buttons[16]?.pressed || (gp.buttons[8]?.pressed && gp.buttons[9]?.pressed)) now = true;
+        if (gp.buttons[8]?.pressed && gp.buttons[6]?.pressed) back = true;
       }
       if (now && !was && p.phase === "running") (menu ? closeMenu : openMenu)();
       was = now;
+      if (back !== wasRewind && p.phase === "running" && !menu) p.rewind(back);
+      wasRewind = back;
     };
     raf = requestAnimationFrame(loop);
     const onBack = (e: Event) => {
@@ -338,7 +367,9 @@ export function Player() {
   }
 
   const accent = c?.accent ?? "#8d919b";
-  const hideChrome = immersive || (!chrome && !menu);
+  // Never hide the button a finger is holding down.
+  const hideChrome = immersive || (!chrome && !menu && !p.rewinding);
+  const canRewind = settings.rewind && !c?.noRewind;
 
   return (
     <div ref={stage} className="fixed inset-0 flex flex-col bg-black" style={{ ["--accent" as string]: accent }}>
@@ -427,6 +458,25 @@ export function Player() {
                 <span className="hidden sm:inline">{t("player.library")}</span>
               </button>
               <p dir="auto" className="min-w-0 flex-1 truncate text-sm text-white/70">{game?.title}</p>
+              {canRewind && (
+                <button
+                  aria-label={t("player.rewind")}
+                  title={t("player.rewind")}
+                  aria-pressed={p.rewinding}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    p.rewind(true);
+                  }}
+                  onPointerUp={() => p.rewind(false)}
+                  onPointerCancel={() => p.rewind(false)}
+                  onLostPointerCapture={() => p.rewind(false)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+                  className={`grid h-10 w-10 place-items-center rounded-full transition-colors ${p.rewinding ? "bg-[color:var(--accent)] text-black" : "text-white/85 hover:bg-white/10"}`}
+                >
+                  <Icon name="rewind" />
+                </button>
+              )}
               <ChromeButton label={t(p.ff ? "player.normalSpeed" : "player.fastForwardKey")} active={p.ff} onClick={p.toggleFf} icon="ff" />
               <ChromeButton label={t("player.quickSave")} onClick={() => void quickSave()} icon="save" className="hidden sm:grid" />
               <ChromeButton label={t("player.quickLoad")} onClick={() => void quickLoad()} icon="load" className="hidden sm:grid" />
@@ -442,9 +492,9 @@ export function Player() {
             {fps} fps
           </div>
         )}
-        {p.ff && (
+        {(p.ff || p.slow || p.rewinding) && (
           <div className="absolute end-[max(0.75rem,var(--safe-r))] top-[calc(var(--safe-t)+3.75rem)] z-30 rounded-md px-2 py-1 text-xs font-semibold text-black" style={{ background: accent }}>
-            {t("player.fastForward")}
+            {t(p.rewinding ? "player.rewinding" : p.slow ? "player.slowMotion" : "player.fastForward")}
           </div>
         )}
 
@@ -501,13 +551,22 @@ export function Player() {
           }}
           onLoad={async (slot) => {
             try {
-              if (await p.loadFrom(slot)) closeMenu();
+              if (await p.loadFrom(slot)) {
+                closeMenu();
+                toast({ message: slot === "auto" ? t("player.loadedAuto") : t("player.loadedSlot", { slot }), action: p.canUndoLoad() ? undoAction : undefined });
+              }
             } catch (e) {
               toast({ message: e instanceof Error ? e.message : t("player.error.loadTimedOut"), tone: "error" });
             }
           }}
           onScreenshot={() => void screenshot()}
           onFullscreen={() => void toggleFullscreen()}
+          slow={p.slow}
+          onSlow={() => {
+            closeMenu();
+            p.toggleSlow();
+          }}
+          onCheats={(cheats: Cheat[]) => p.session.current?.setCheats(c ? activeCodes(cheats, c.id) : []) ?? false}
           onExit={() => void leave()}
           onSettings={updateSettings}
           onBindingsChanged={() => setPendingRelaunch(true)}

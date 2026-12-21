@@ -29,7 +29,7 @@ export interface RomRecord {
   files: { name: string; blob: Blob }[];
 }
 
-export type SlotId = "auto" | "1" | "2" | "3" | "4";
+export type SlotId = "auto" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
 
 export interface StateRecord {
   key: string; // `${gameId}:${slot}`
@@ -38,6 +38,9 @@ export interface StateRecord {
   createdAt: number;
   state: Blob;
   thumbnail?: Blob;
+  /** Core that wrote it. States are not portable between cores. Absent on older saves,
+   *  which were always made with the system's default core. */
+  coreId?: string;
 }
 
 export interface SramRecord {

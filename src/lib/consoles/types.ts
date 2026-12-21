@@ -9,9 +9,10 @@ export type ConsoleId =
   | "a2600" | "msx" | "nes" | "snes" | "n64"
   | "sms" | "md" | "gg"
   | "gb" | "gbc" | "gba"
-  | "psx" | "pce" | "tdo";
+  | "psx" | "pce" | "tdo"
+  | "vec" | "vb" | "ngp" | "ws";
 
-export type Family = "atari" | "nintendo" | "gameboy" | "sega" | "sony" | "msx" | "nec" | "3do";
+export type Family = "atari" | "nintendo" | "gameboy" | "sega" | "sony" | "msx" | "nec" | "3do" | "gce" | "snk" | "bandai";
 
 /** Physical silhouette used for illustrations and generated covers. */
 export type FormFactor = "home" | "handheld-v" | "handheld-h" | "disc" | "computer";
@@ -76,5 +77,9 @@ export interface ConsoleDef {
   shoulderButtons: ButtonLabel[];
   hasSelect: boolean;
   bios: BiosFile[];
+  /** Too heavy to keep a rewind history on ordinary devices (large save states). */
+  noRewind?: boolean;
+  /** Code formats this system's cores accept. Omitted when they don't support cheats. */
+  cheatFormats?: string;
   status: "ready" | "experimental";
 }

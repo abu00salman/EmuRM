@@ -21,6 +21,14 @@ export const CONSOLES: ConsoleDef[] = [
     faceButtons: [{ pad: "a", label: "●" }], shoulderButtons: [], hasSelect: true, bios: [], status: "ready",
   },
   {
+    id: "vec", name: "Vectrex", short: "VEC", aliases: ["GCE Vectrex"],
+    maker: "GCE · Milton Bradley", year: 1982, family: "gce", form: "home",
+    accent: "#7FB8D6", extensions: ["vec"],
+    cores: [CORES.vecx], aspect: 330 / 410,
+    faceButtons: [{ pad: "a", label: "1" }, { pad: "b", label: "2" }, { pad: "x", label: "3" }, { pad: "y", label: "4" }],
+    shoulderButtons: [], hasSelect: false, bios: [], status: "experimental",
+  },
+  {
     id: "msx", name: "MSX", short: "MSX", aliases: ["Sakhr", "صخر", "MSX2", "AX-170"], nicknameAr: "صخر",
     maker: "ASCII · Microsoft · Sakhr", year: 1983, family: "msx", form: "computer",
     accent: "#D8A84E", photo: "msx.jpg", extensions: ["rom", "mx1", "mx2", "dsk", "cas", "m3u"],
@@ -34,6 +42,7 @@ export const CONSOLES: ConsoleDef[] = [
       { fileName: "blueMSX.zip", required: false, description: "Full system archive with Machines/ and Databases/" },
     ],
     status: "experimental",
+    noRewind: true,
   },
   {
     id: "nes", name: "Nintendo Entertainment System", short: "NES", aliases: ["Famicom", "Family Computer", "فاميلي"], nicknameAr: "ألعاب العائلة",
@@ -41,6 +50,7 @@ export const CONSOLES: ConsoleDef[] = [
     accent: "#E5484D", photo: "nes.jpg", extensions: ["nes", "fds", "unf", "unif"],
     cores: [CORES.fceumm, CORES.nestopia], aspect: 4 / 3,
     faceButtons: nintendoFace, shoulderButtons: [], hasSelect: true, bios: [], status: "ready",
+    cheatFormats: "Game Genie (SXIOPO) · 075A:09",
   },
   {
     id: "sms", name: "Master System", short: "SMS", aliases: ["Sega Mark III"], nicknameAr: "ماستر سيستم",
@@ -48,6 +58,7 @@ export const CONSOLES: ConsoleDef[] = [
     accent: "#4C7DFF", photo: "sms.jpg", extensions: ["sms", "sg"],
     cores: [CORES.genesis_plus_gx, CORES.gearsystem], aspect: 4 / 3,
     faceButtons: [{ pad: "b", label: "1" }, { pad: "a", label: "2" }], shoulderButtons: [], hasSelect: false, bios: [], status: "ready",
+    cheatFormats: "Game Genie (123-456-789) · Action Replay (00C000:09)",
   },
   {
     id: "pce", name: "PC Engine", short: "PCE", aliases: ["TurboGrafx-16"],
@@ -63,6 +74,7 @@ export const CONSOLES: ConsoleDef[] = [
     cores: [CORES.genesis_plus_gx, CORES.picodrive], aspect: 4 / 3,
     faceButtons: [{ pad: "y", label: "A" }, { pad: "b", label: "B" }, { pad: "a", label: "C" }],
     shoulderButtons: [], hasSelect: false, bios: [], status: "ready",
+    cheatFormats: "Game Genie (ABCD-EFGH) · Action Replay (FFFE12:0009)",
   },
   {
     id: "gb", name: "Game Boy", short: "GB", aliases: ["DMG"], nicknameAr: "جيم بوي",
@@ -70,6 +82,7 @@ export const CONSOLES: ConsoleDef[] = [
     accent: "#8FB573", photo: "gb.jpg", extensions: ["gb"],
     cores: [CORES.gambatte, CORES.mgba, CORES.gearboy], aspect: 10 / 9,
     faceButtons: nintendoFace, shoulderButtons: [], hasSelect: true, bios: [], status: "ready",
+    cheatFormats: "Game Genie (123-456-789) · GameShark (01FF16D0)",
   },
   {
     id: "gg", name: "Game Gear", short: "GG", aliases: [], nicknameAr: "جيم جير",
@@ -77,6 +90,7 @@ export const CONSOLES: ConsoleDef[] = [
     accent: "#5AA2FF", photo: "gg.jpg", extensions: ["gg"],
     cores: [CORES.genesis_plus_gx, CORES.gearsystem], aspect: 10 / 9,
     faceButtons: [{ pad: "b", label: "1" }, { pad: "a", label: "2" }], shoulderButtons: [], hasSelect: false, bios: [], status: "ready",
+    cheatFormats: "Game Genie (123-456-789) · Action Replay (00C000:09)",
   },
   {
     id: "snes", name: "Super Nintendo", short: "SNES", aliases: ["Super Famicom", "SFC"], nicknameAr: "سوبر نينتندو",
@@ -84,6 +98,7 @@ export const CONSOLES: ConsoleDef[] = [
     accent: "#C9506E", photo: "snes.jpg", extensions: ["sfc", "smc", "fig", "swc"],
     cores: [CORES.snes9x, CORES.snes9x2010], aspect: 4 / 3,
     faceButtons: snesFace, shoulderButtons: [{ pad: "l", label: "L" }, { pad: "r", label: "R" }], hasSelect: true, bios: [], status: "ready",
+    cheatFormats: "Game Genie (DD62-6DAD) · Pro Action Replay (7E0DBE05)",
   },
   {
     id: "tdo", name: "3DO", short: "3DO", aliases: ["3DO Interactive Multiplayer"],
@@ -95,6 +110,7 @@ export const CONSOLES: ConsoleDef[] = [
     hasSelect: false,
     bios: [{ fileName: "panafz1.bin", required: true, description: "3DO BIOS (Panasonic FZ-1) — needed to boot any disc" }],
     status: "experimental",
+    noRewind: true,
   },
   {
     id: "psx", name: "PlayStation", short: "PS1", aliases: ["PSX", "PSone"], nicknameAr: "بلايستيشن",
@@ -108,6 +124,17 @@ export const CONSOLES: ConsoleDef[] = [
     hasSelect: true,
     bios: [{ fileName: "scph5501.bin", required: false, description: "US BIOS — optional, improves compatibility" }],
     status: "ready",
+    noRewind: true,
+    cheatFormats: "GameShark (80012345 0063)",
+  },
+  {
+    id: "vb", name: "Virtual Boy", short: "VB", aliases: ["VUE"],
+    maker: "Nintendo", year: 1995, family: "nintendo", form: "home",
+    accent: "#E23B3B", extensions: ["vb", "vboy"],
+    cores: [CORES.mednafen_vb], aspect: 12 / 7,
+    faceButtons: nintendoFace,
+    // The second D-pad's down/right sit on stick clicks, which the touch pad has no slot for.
+    shoulderButtons: [{ pad: "l", label: "L" }, { pad: "r", label: "R" }], hasSelect: true, bios: [], status: "experimental",
   },
   {
     id: "n64", name: "Nintendo 64", short: "N64", aliases: ["Ultra 64"], nicknameAr: "نينتندو 64",
@@ -117,6 +144,8 @@ export const CONSOLES: ConsoleDef[] = [
     faceButtons: [{ pad: "y", label: "B" }, { pad: "b", label: "A" }],
     shoulderButtons: [{ pad: "l", label: "L" }, { pad: "r", label: "R" }, { pad: "l2", label: "Z" }],
     hasSelect: false, bios: [], status: "experimental",
+    noRewind: true,
+    cheatFormats: "GameShark (80012345 0063)",
   },
   {
     id: "gbc", name: "Game Boy Color", short: "GBC", aliases: [], nicknameAr: "جيم بوي كولور",
@@ -124,6 +153,24 @@ export const CONSOLES: ConsoleDef[] = [
     accent: "#4FB79C", photo: "gbc.jpg", extensions: ["gbc"],
     cores: [CORES.gambatte, CORES.mgba, CORES.gearboy], aspect: 10 / 9,
     faceButtons: nintendoFace, shoulderButtons: [], hasSelect: true, bios: [], status: "ready",
+    cheatFormats: "Game Genie (123-456-789) · GameShark (01FF16D0)",
+  },
+  {
+    id: "ngp", name: "Neo Geo Pocket", short: "NGP", aliases: ["NGPC", "Neo Geo Pocket Color"], nicknameAr: "نيو جيو بوكيت",
+    maker: "SNK", year: 1998, family: "snk", form: "handheld-h",
+    accent: "#D9B24A", extensions: ["ngp", "ngc", "ngpc"],
+    cores: [CORES.mednafen_ngp], aspect: 160 / 152,
+    faceButtons: [{ pad: "b", label: "A" }, { pad: "a", label: "B" }], shoulderButtons: [], hasSelect: false, bios: [], status: "experimental",
+  },
+  {
+    id: "ws", name: "WonderSwan", short: "WS", aliases: ["WonderSwan Color", "WSC"],
+    maker: "Bandai", year: 1999, family: "bandai", form: "handheld-h",
+    accent: "#58B7C9", extensions: ["ws", "wsc"],
+    cores: [CORES.mednafen_wswan], aspect: 14 / 9,
+    faceButtons: nintendoFace,
+    // WonderSwan has a second four-way pad ("Y cursor").
+    shoulderButtons: [{ pad: "l", label: "Y◀" }, { pad: "l2", label: "Y▼" }, { pad: "r2", label: "Y▲" }, { pad: "r", label: "Y▶" }],
+    hasSelect: true, bios: [], status: "experimental",
   },
   {
     id: "gba", name: "Game Boy Advance", short: "GBA", aliases: ["AGB"], nicknameAr: "جيم بوي أدفانس",
@@ -133,6 +180,7 @@ export const CONSOLES: ConsoleDef[] = [
     faceButtons: nintendoFace, shoulderButtons: [{ pad: "l", label: "L" }, { pad: "r", label: "R" }], hasSelect: true,
     bios: [{ fileName: "gba_bios.bin", required: false, description: "Optional — mGBA ships an HLE BIOS" }],
     status: "ready",
+    cheatFormats: "GameShark · Action Replay (XXXXXXXX YYYYYYYY)",
   },
 ];
 

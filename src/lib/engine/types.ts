@@ -32,6 +32,14 @@ export interface LaunchSpec {
   stageAspect: number;
   smoothing: boolean;
   shader?: ShaderChoice;
+  /** Keep a rolling history so the player can hold a button to rewind. */
+  rewind?: boolean;
+  /** Fast-forward multiplier; 0 means "as fast as this device can". */
+  speed?: number;
+  /** RetroPad buttons of player 1 that auto-repeat while held. */
+  turbo?: readonly PadButton[];
+  /** Cheat codes switched on for this game, in whatever format the core understands. */
+  cheats?: readonly string[];
   signal?: AbortSignal;
   onPhase?: (phase: LaunchPhase) => void;
 }
@@ -41,6 +49,8 @@ export type LaunchPhase = "engine" | "core" | "boot" | "running";
 export interface EngineCapabilities {
   saveStates: boolean;
   fastForward: boolean;
+  rewind: boolean;
+  cheats: boolean;
   runtimeVolume: boolean;
   screenshot: boolean;
   sram: boolean;
@@ -60,6 +70,12 @@ export interface EmulatorSession {
   screenshot(): Promise<Blob>;
   setFastForward(on: boolean): void;
   isFastForward(): boolean;
+  setSlowMotion(on: boolean): void;
+  isSlowMotion(): boolean;
+  /** Runs the game backwards for as long as it is on. No-op unless launched with `rewind`. */
+  setRewind(on: boolean): void;
+  /** Replaces the active cheat list. Returns false if the core can't take cheats. */
+  setCheats(codes: readonly string[]): boolean;
   /** 0..1; returns false if the engine can only apply it on next launch */
   setVolume(v: number): boolean;
   press(button: PadButton, down: boolean, player?: number): void;
